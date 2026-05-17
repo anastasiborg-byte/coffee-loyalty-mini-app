@@ -9,6 +9,7 @@ type TelegramUser = {
   last_name?: string
   username?: string
   language_code?: string
+  photo_url?: string
 }
 
 type Screen = 'home' | 'menu' | 'cart' | 'profile' | 'barista' | 'owner' | 'roulette' | 'challenge' | 'ownerDashboard' | 'ownerSettings'
@@ -55,6 +56,31 @@ type BaristaOrder = {
   status: 'active' | 'issued'
   createdAt: string
   issuedAt?: string
+}
+
+type WeatherAdvice = {
+  temp: number | null
+  feelsLike: number | null
+  windSpeed: number | null
+  condition: {
+    label: string
+    icon: string
+    main: string
+    description: string
+  }
+  recommendation: {
+    drink: string
+    reason: string
+    message: string
+    productId?: string
+  }
+  ownerInsight: {
+    title: string
+    summary: string
+    demandFocus: string[]
+    action: string
+    badge: string
+  }
 }
 
 type RoulettePrize = {
@@ -261,28 +287,90 @@ function BonusCard({ balance }: { balance: number }) {
   )
 }
 
-function BaristaAdvice({ advice, onOrder }: { advice: string; onOrder: () => void }) {
+function BaristaAdvice({
+  advice,
+  isLoading,
+  onAddToCart,
+}: {
+  advice: WeatherAdvice | null
+  isLoading: boolean
+  onAddToCart: () => void
+}) {
+  const fallbackMessage = 'AI Barista рекомендует капучино — универсальный выбор на сегодня.'
+  const temperature = advice?.temp !== null && advice?.temp !== undefined ? `${advice.temp > 0 ? '+' : ''}${advice.temp}°` : '—'
+  const feelsLike = advice?.feelsLike !== null && advice?.feelsLike !== undefined ? `${advice.feelsLike > 0 ? '+' : ''}${advice.feelsLike}°` : '—'
+
   return (
-    <section className="mx-9 mt-7 overflow-hidden rounded-[18px] bg-[#9f704b] p-4 text-white shadow-[0_5px_4px_rgba(0,0,0,0.28)]">
-      <div className="mb-4 flex gap-3">
-        <span className="rounded-full bg-white/35 px-2 py-1 text-[14px] font-bold">☼ +22°C, Ясно</span>
-        <span className="rounded-full bg-white/35 px-2 py-1 text-[14px] font-bold">☆ ИИ Рекомендует</span>
+    <section className="mx-9 mt-7 overflow-hidden rounded-[22px] bg-[#9f704b] p-5 text-white shadow-[0_5px_4px_rgba(0,0,0,0.28)]">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-[18px] font-black uppercase text-white/75">Погода сейчас</p>
+          <div className="mt-2 flex items-end gap-3">
+            <span className="text-[56px] font-black leading-none">{isLoading ? '...' : temperature}</span>
+            <span className="pb-1 text-[42px] leading-none">{advice?.condition.icon || '☕'}</span>
+          </div>
+          <p className="mt-2 text-[22px] font-black">{isLoading ? 'Определяем погоду...' : advice?.condition.label || 'Погода временно недоступна'}</p>
+        </div>
+        <div className="rounded-[16px] bg-white/20 px-3 py-2 text-right text-[14px] font-bold leading-5">
+          <p>Ветер: {advice?.windSpeed !== null && advice?.windSpeed !== undefined ? `${advice.windSpeed} м/с` : '—'}</p>
+          <p>Ощущается: {feelsLike}</p>
+        </div>
       </div>
-      <h2 className="max-w-[310px] text-[25px] font-black leading-[1.15]">
-        Ваш любимый Раф с лавандой сегодня особенно хорош ☁️
-      </h2>
-      <p className="mt-2 max-w-[300px] text-[20px] font-bold leading-6">{advice}</p>
+
+      <div className="mt-5 rounded-[18px] bg-white/18 p-4">
+        <span className="inline-flex rounded-full bg-white/35 px-3 py-1 text-[14px] font-black">☆ AI Barista рекомендует</span>
+        <h2 className="mt-3 text-[25px] font-black leading-[1.15]">
+          {isLoading ? 'Подбираем напиток' : advice ? advice.recommendation.drink : 'Капучино'}
+        </h2>
+        <p className="mt-2 text-[18px] font-bold leading-6">
+          {isLoading ? 'Смотрим температуру, ветер и осадки рядом с вами...' : advice?.recommendation.message || fallbackMessage}
+        </p>
+      </div>
       <button
         type="button"
-        onClick={onOrder}
-        className="mt-3 rounded-lg bg-[#ff914d] px-2 py-1 text-[25px] font-bold text-white shadow-sm transition active:scale-95"
+        onClick={onAddToCart}
+        disabled={isLoading}
+        className="mt-4 w-full rounded-[14px] bg-[#ff914d] px-3 py-3 text-[23px] font-bold text-white shadow-sm transition active:scale-95 disabled:opacity-60"
       >
-        Заказать ➜
+        Добавить в корзину
       </button>
     </section>
   )
 }
 
+function OwnerWeatherInsightCard({ advice, isLoading }: { advice: WeatherAdvice | null; isLoading: boolean }) {
+  const temp = advice?.temp !== null && advice?.temp !== undefined ? `${advice.temp > 0 ? '+' : ''}${advice.temp}°` : '—'
+
+  return (
+    <div className="mt-5 overflow-hidden rounded-[18px] bg-gradient-to-br from-[#536dff] to-[#8d57ff] p-5 text-white shadow-[0_6px_8px_rgba(0,0,0,0.22)]">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <span className="inline-flex rounded-full bg-white/30 px-3 py-1 text-[14px] font-black">AI-погода для продаж</span>
+          <div className="mt-5 flex items-center gap-3">
+            <span className="text-[48px] leading-none">{advice?.condition.icon || '☕'}</span>
+            <div>
+              <p className="text-[30px] font-black leading-none">{isLoading ? '...' : temp}</p>
+              <p className="mt-1 text-[16px] font-black text-white/75">{isLoading ? 'Определяем погоду' : advice?.condition.label || 'Погода недоступна'}</p>
+            </div>
+          </div>
+          <h3 className="mt-5 text-[24px] font-black leading-6">{advice?.ownerInsight.title || 'Погода временно недоступна'}</h3>
+          <p className="mt-3 text-[16px] font-bold leading-5 text-white/90">{advice?.ownerInsight.summary || 'Нет свежих погодных данных, используйте универсальные рекомендации.'}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {(advice?.ownerInsight.demandFocus || ['Капучино', 'Раф', 'Десерты']).map((item) => (
+              <span key={item} className="rounded-full bg-white/25 px-3 py-1 text-[13px] font-black">{item}</span>
+            ))}
+          </div>
+          <p className="mt-4 rounded-[14px] bg-white/18 p-3 text-[15px] font-black leading-5">
+            {advice?.ownerInsight.action || 'Продвигайте базовые позиции до восстановления погодных данных.'}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-[12px] bg-white/25 px-3 py-2 text-[13px] font-black">
+          {advice?.ownerInsight.badge || 'Fallback'}
+        </span>
+      </div>
+    </div>
+  )
+}
 function Roulette({ onOpen }: { onOpen: () => void }) {
   return (
     <button
@@ -297,9 +385,30 @@ function Roulette({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-function MenuCard({ item, onAdd }: { item: MenuItem; onAdd: (item: MenuItem) => void }) {
+function MenuCard({
+  item,
+  onAdd,
+  isFavorite,
+  onToggleFavorite,
+}: {
+  item: MenuItem
+  onAdd: (item: MenuItem) => void
+  isFavorite: boolean
+  onToggleFavorite: (item: MenuItem) => void
+}) {
   return (
-    <article className="flex min-h-[140px] items-center rounded-lg border border-[#d7d7d7] bg-white p-2 shadow-[0_3px_4px_rgba(0,0,0,0.22)]">
+    <article className="relative flex min-h-[140px] items-center rounded-lg border border-[#d7d7d7] bg-white p-2 shadow-[0_3px_4px_rgba(0,0,0,0.22)]">
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation()
+          onToggleFavorite(item)
+        }}
+        className={`absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[26px] shadow-[0_2px_4px_rgba(0,0,0,0.18)] transition active:scale-90 ${isFavorite ? 'text-[#ffa800]' : 'text-[#b8b8b8]'}`}
+        aria-label={isFavorite ? `Удалить ${item.name} из избранного` : `Добавить ${item.name} в избранное`}
+      >
+        {isFavorite ? '♥' : '♡'}
+      </button>
       <img src={item.image} alt={item.name} className="h-[112px] w-[102px] rounded-lg object-cover" />
       <div className="min-w-0 flex-1 px-3">
         <h3 className="text-[25px] font-black leading-7 text-black">{item.name}</h3>
@@ -350,8 +459,9 @@ export default function MiniAppPage() {
   const [userRole, setUserRole] = useState<UserRole>('guest')
   const [activeCategory, setActiveCategory] = useState<MenuCategory>('coffee')
   const [orderSent, setOrderSent] = useState(false)
-  const [bonusBalance, setBonusBalance] = useState(1250)
-  const [baristaAdvice, setBaristaAdvice] = useState('')
+  const [bonusBalance, setBonusBalance] = useState(0)
+  const [weatherAdvice, setWeatherAdvice] = useState<WeatherAdvice | null>(null)
+  const [weatherAdviceLoading, setWeatherAdviceLoading] = useState(true)
   const [qrCode, setQrCode] = useState('')
   const [qrImage, setQrImage] = useState('')
   const [showQR, setShowQR] = useState(false)
@@ -364,7 +474,8 @@ export default function MiniAppPage() {
   const [cart, setCart] = useState<CartItem[]>([])
   const [profileView, setProfileView] = useState<ProfileView>('main')
   const [orderHistory, setOrderHistory] = useState<OrderHistoryItem[]>([])
-  const [favorites] = useState<MenuItem[]>([])
+  const [favorites, setFavorites] = useState<MenuItem[]>([])
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false)
   const [showOwnerPasswordModal, setShowOwnerPasswordModal] = useState(false)
   const [ownerPassword, setOwnerPassword] = useState('')
   const [ownerAuthError, setOwnerAuthError] = useState('')
@@ -376,7 +487,8 @@ export default function MiniAppPage() {
   const [baristaView, setBaristaView] = useState<BaristaView>('active')
   const [baristaOrders, setBaristaOrders] = useState<BaristaOrder[]>([])
 
-  const displayName = useMemo(() => user?.first_name || 'Алексей', [user])
+  const displayName = useMemo(() => user?.first_name || 'Гость', [user])
+  const avatarLetter = useMemo(() => displayName.charAt(0).toUpperCase(), [displayName])
   const filteredMenuItems = useMemo(() => menuItems.filter((item) => item.category === activeCategory), [activeCategory])
   const cartTotal = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart])
   const todayDateKey = getTodayDateKey()
@@ -426,6 +538,15 @@ export default function MiniAppPage() {
       }
     }
 
+    const savedFavorites = window.localStorage.getItem('aiBaristaFavorites')
+    if (savedFavorites) {
+      try {
+        setFavorites(JSON.parse(savedFavorites) as MenuItem[])
+      } catch {
+        setFavorites([])
+      }
+    }
+
     const savedOrderHistory = window.localStorage.getItem('aiBaristaOrderHistory')
     if (savedOrderHistory) {
       try {
@@ -454,32 +575,54 @@ export default function MiniAppPage() {
         setBaristaOrders([])
       }
     }
+  }, [])
 
-    const hour = new Date().getHours()
-    let advice = ''
-    if (hour >= 5 && hour < 12) {
-      const morningDrinks = [
-        'Возьмите к нему сырный десерт за 50 бонусов вместо 70!',
-        'Начните день с мягкого капучино и получите заряд бодрости!',
-        'Латте с карамелью идеально подойдёт к утренней прогулке!',
-      ]
-      advice = morningDrinks[Math.floor(Math.random() * morningDrinks.length)]
-    } else if (hour >= 12 && hour < 17) {
-      const afternoonDrinks = [
-        'Возьмите к нему сырный десерт за 50 бонусов вместо 70!',
-        'Айс-латте освежит день и отлично подойдёт к обеду!',
-        'Раф с ванилью сделает перерыв особенно мягким!',
-      ]
-      advice = afternoonDrinks[Math.floor(Math.random() * afternoonDrinks.length)]
-    } else {
-      const eveningDrinks = [
-        'Возьмите к нему сырный десерт за 50 бонусов вместо 70!',
-        'Горячий шоколад поможет настроиться на уютный вечер!',
-        'Декофеинированный латте — спокойный выбор после заката!',
-      ]
-      advice = eveningDrinks[Math.floor(Math.random() * eveningDrinks.length)]
+  useEffect(() => {
+    let isMounted = true
+
+    const loadWeatherAdvice = async (coords?: { latitude: number; longitude: number }) => {
+      try {
+        setWeatherAdviceLoading(true)
+        const query = coords ? `?lat=${coords.latitude}&lon=${coords.longitude}` : ''
+        const response = await fetch(`/api/weather-recommendation${query}`)
+
+        if (!response.ok) {
+          throw new Error('Weather recommendation request failed')
+        }
+
+        const data = (await response.json()) as WeatherAdvice
+        if (isMounted) {
+          setWeatherAdvice(data)
+        }
+      } catch {
+        if (isMounted) {
+          setWeatherAdvice(null)
+        }
+      } finally {
+        if (isMounted) {
+          setWeatherAdviceLoading(false)
+        }
+      }
     }
-    setBaristaAdvice(advice)
+
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          loadWeatherAdvice({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          })
+        },
+        () => loadWeatherAdvice(),
+        { timeout: 4000, maximumAge: 600000 }
+      )
+    } else {
+      loadWeatherAdvice()
+    }
+
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   useEffect(() => {
@@ -626,6 +769,28 @@ export default function MiniAppPage() {
     setCart((current) => current.filter((item) => item.id !== itemId))
   }
 
+  const handleToggleFavorite = (item: MenuItem) => {
+    setFavorites((current) => {
+      const isFavorite = current.some((favorite) => favorite.id === item.id)
+      const nextFavorites = isFavorite
+        ? current.filter((favorite) => favorite.id !== item.id)
+        : [...current, item]
+      window.localStorage.setItem('aiBaristaFavorites', JSON.stringify(nextFavorites))
+      return nextFavorites
+    })
+  }
+
+  const handleAddWeatherRecommendationToCart = () => {
+    const productId = weatherAdvice?.recommendation.productId || 'cappuccino'
+    const recommendedItem = menuItems.find((item) => item.id === productId) || menuItems.find((item) => item.id === 'cappuccino')
+
+    if (recommendedItem) {
+      handleAddToCart(recommendedItem)
+    } else {
+      setActiveScreen('menu')
+    }
+  }
+
   const handleSendOrderToBarista = () => {
     if (cart.length === 0) {
       return
@@ -701,8 +866,17 @@ export default function MiniAppPage() {
       {activeScreen === 'home' && (
         <section className="pt-10">
           <div className="mx-9 flex items-center gap-5 rounded-[18px] bg-white px-6 py-5 shadow-[0_5px_4px_rgba(0,0,0,0.25)]">
-            <div className="flex h-[82px] w-[82px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#d7d7d7]">
-              <span className="text-[42px]">👨🏻</span>
+            <div className="flex h-[82px] w-[82px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#ffead0] text-[36px] font-black text-[#684244]">
+              {user?.photo_url && !avatarLoadFailed ? (
+                <img
+                  src={user.photo_url}
+                  alt={`Аватар ${displayName}`}
+                  className="h-full w-full object-cover"
+                  onError={() => setAvatarLoadFailed(true)}
+                />
+              ) : (
+                <span>{avatarLetter || 'Г'}</span>
+              )}
             </div>
             <div>
               <h1 className="text-[24px] font-black leading-7 text-black">Привет, {displayName}!</h1>
@@ -710,7 +884,11 @@ export default function MiniAppPage() {
             </div>
           </div>
 
-          <BaristaAdvice advice={baristaAdvice} onOrder={() => setActiveScreen('menu')} />
+          <BaristaAdvice
+            advice={weatherAdvice}
+            isLoading={weatherAdviceLoading}
+            onAddToCart={handleAddWeatherRecommendationToCart}
+          />
 
           <div className="mx-9 mt-7 grid grid-cols-2 gap-4">
             <Roulette
@@ -754,7 +932,13 @@ export default function MiniAppPage() {
           </div>
           <div className="mt-9 space-y-8">
             {filteredMenuItems.map((item) => (
-              <MenuCard key={item.id} item={item} onAdd={handleAddToCart} />
+              <MenuCard
+                key={item.id}
+                item={item}
+                onAdd={handleAddToCart}
+                isFavorite={favorites.some((favorite) => favorite.id === item.id)}
+                onToggleFavorite={handleToggleFavorite}
+              />
             ))}
           </div>
         </section>
@@ -1142,6 +1326,8 @@ export default function MiniAppPage() {
                   <span className="shrink-0 text-[76px] leading-none text-white/35">☔</span>
                 </div>
               </div>
+
+              <OwnerWeatherInsightCard advice={weatherAdvice} isLoading={weatherAdviceLoading} />
 
               <div className="mt-6 rounded-[18px] bg-white px-4 pb-5 pt-6 shadow-[0_6px_8px_rgba(0,0,0,0.22)]">
                 <svg viewBox="0 0 360 230" className="h-[230px] w-full" aria-label="График выручки по дням недели">
